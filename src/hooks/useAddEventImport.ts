@@ -200,6 +200,30 @@ export default function useAddEventImport({
     }));
   };
 
+  const updateImportHebrewDate = (rowNumber: number, monthId: string, dayValue: number) => {
+    setImportPreviewRows((prev) => prev.map((row) => {
+      if (row.rowNumber !== rowNumber || row.dateType !== 'hebrew' || !row.sourceYearValue) return row;
+      const validation = validateHebrewDateForYear(row.sourceYearValue, monthId, dayValue);
+      const dateIssue = isRtl
+        ? '\u05d4\u05ea\u05d0\u05e8\u05d9\u05da \u05dc\u05d0 \u05e7\u05d9\u05d9\u05dd \u05d1\u05e9\u05e0\u05ea \u05d4\u05de\u05e7\u05d5\u05e8'
+        : 'Date does not exist in source year';
+      const issues = row.issues.filter((issue) => issue !== dateIssue);
+      if (!validation.isValid && validation.reason !== 'missing_flexible_30th') issues.push(dateIssue);
+      return {
+        ...row,
+        monthId,
+        monthLabel: HEBREW_MONTHS.find((month) => month.id === monthId)?.label ?? monthId,
+        dayValue,
+        dayLabel: gematriya(dayValue),
+        validation,
+        issues,
+        needsFallbackDecision: requires30thFallbackDecision(monthId, dayValue) &&
+          (validation.reason === 'ok' || validation.reason === 'missing_flexible_30th'),
+      };
+    }));
+    setImportFallbackSelections((prev) => ({ ...prev, [rowNumber]: '' }));
+  };
+
   const removeImportPreviewRow = (rowNumber: number) => {
     setImportPreviewRows((prev) =>
       prev
@@ -749,5 +773,6 @@ export default function useAddEventImport({
     removeImportPreviewRow,
     selectedImportFile,
     updateImportFallbackSelection,
+    updateImportHebrewDate,
   };
 }

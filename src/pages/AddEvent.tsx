@@ -194,6 +194,7 @@ export default function AddEvent({
   };
 
   const [tab, setTab] = useState('manual');
+  const [importStatusFilter, setImportStatusFilter] = useState<'' | 'valid' | 'needs_decision' | 'invalid'>('');
   // ... rest of the code remains same but strings replaced
   const currentHDate = new HDate();
   const currentHebrewYear = currentHDate.getFullYear();
@@ -255,6 +256,7 @@ export default function AddEvent({
     removeImportPreviewRow,
     selectedImportFile,
     updateImportFallbackSelection,
+    updateImportHebrewDate,
   } = useAddEventImport({
     bulkImportColumns: BULK_IMPORT_COLUMNS,
     bulkImportOptionalColumns: BULK_IMPORT_OPTIONAL_COLUMNS,
@@ -777,6 +779,8 @@ export default function AddEvent({
   };
 
   const renderImportDateCell = (row: ImportPreviewRow) => {
+    const canRepairHebrewDate = row.dateType === 'hebrew' && row.sourceYearValue !== null &&
+      row.validation?.isValid === false && row.validation.reason !== 'missing_flexible_30th';
     if (row.dateType === 'gregorian') {
       return (
         <>
@@ -798,9 +802,34 @@ export default function AddEvent({
       <>
         <div className="break-words">{row.dayLabel} {row.monthLabel}</div>
         <div className="text-xs text-slate-500 dark:text-slate-400">{row.sourceYearLabel}</div>
+        {canRepairHebrewDate ? (
+          <div className="mt-2 grid gap-2">
+            <label className="sr-only" htmlFor={`import-month-${row.rowNumber}`}>{t('month')}</label>
+            <select id={`import-month-${row.rowNumber}`} value={row.monthId ?? ''}
+              onChange={(event) => {
+                const nextMonth = event.target.value;
+                const maxDay = getDaysInHebrewMonth(row.sourceYearValue!, nextMonth);
+                updateImportHebrewDate(row.rowNumber, nextMonth, Math.min(row.dayValue ?? 1, maxDay));
+              }}
+              className="w-full rounded-lg border border-rose-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+              {!getMonthsForYear(row.sourceYearValue!).some((monthOption) => monthOption.id === row.monthId) ? <option value={row.monthId}>{row.monthLabel}</option> : null}
+              {getMonthsForYear(row.sourceYearValue!).map((monthOption) => <option key={monthOption.id} value={monthOption.id}>{monthOption.label}</option>)}
+            </select>
+            <label className="sr-only" htmlFor={`import-day-${row.rowNumber}`}>{t('day')}</label>
+            <select id={`import-day-${row.rowNumber}`} value={row.dayValue ?? 1}
+              onChange={(event) => updateImportHebrewDate(row.rowNumber, row.monthId ?? '', Number(event.target.value))}
+              className="w-full rounded-lg border border-rose-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+              {Array.from({ length: getDaysInHebrewMonth(row.sourceYearValue!, row.monthId ?? 'Tishrei') }, (_, index) => index + 1).map((dayOption) => <option key={dayOption} value={dayOption}>{isRtl ? gematriya(dayOption) : dayOption}</option>)}
+            </select>
+          </div>
+        ) : null}
       </>
     );
   };
+
+  const filteredImportRows = importStatusFilter
+    ? importPreviewRows.filter((row) => getImportRowStatus(row) === importStatusFilter)
+    : importPreviewRows;
 
   return (
     <div
@@ -1286,20 +1315,21 @@ export default function AddEvent({
                               {t('bulkImportPreviewResults', { defaultValue: '\u05ea\u05d5\u05e6\u05d0\u05d5\u05ea \u05e7\u05e8\u05d9\u05d0\u05ea \u05d4\u05e7\u05d5\u05d1\u05e5' })}: {importPreviewRows.length}
                             </div>
                             <div className="grid gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900/70 md:grid-cols-3">
-                              <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">
+                              <button type="button" aria-pressed={importStatusFilter === 'valid'} onClick={() => setImportStatusFilter(importStatusFilter === 'valid' ? '' : 'valid')} className={`rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700 transition dark:bg-emerald-900/20 dark:text-emerald-300 ${importStatusFilter === 'valid' ? 'ring-2 ring-emerald-500' : ''}`}>
                                 {t('bulkImportValidRows', { defaultValue: '\u05ea\u05e7\u05d9\u05e0\u05d5\u05ea' })}: {importValidCount}
-                              </div>
-                              <div className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+                              </button>
+                              <button type="button" aria-pressed={importStatusFilter === 'needs_decision'} onClick={() => setImportStatusFilter(importStatusFilter === 'needs_decision' ? '' : 'needs_decision')} className={`rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-800 transition dark:bg-amber-900/20 dark:text-amber-200 ${importStatusFilter === 'needs_decision' ? 'ring-2 ring-amber-500' : ''}`}>
                                 {t('bulkImportDecisionRows', { defaultValue: '\u05d3\u05d5\u05e8\u05e9\u05d5\u05ea \u05d4\u05d7\u05dc\u05d8\u05d4' })}: {importNeedsDecisionCount}
-                              </div>
-                              <div className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700 dark:bg-rose-900/20 dark:text-rose-200">
+                              </button>
+                              <button type="button" aria-pressed={importStatusFilter === 'invalid'} onClick={() => setImportStatusFilter(importStatusFilter === 'invalid' ? '' : 'invalid')} className={`rounded-xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700 transition dark:bg-rose-900/20 dark:text-rose-200 ${importStatusFilter === 'invalid' ? 'ring-2 ring-rose-500' : ''}`}>
                                 {t('bulkImportInvalidRows', { defaultValue: '\u05e9\u05d2\u05d5\u05d9\u05d5\u05ea' })}: {importInvalidCount}
-                              </div>
+                              </button>
                             </div>
+                            {importStatusFilter ? <div className="border-b border-slate-200 px-4 py-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">{isRtl ? `מוצגות ${filteredImportRows.length} שורות` : `Showing ${filteredImportRows.length} rows`} · <button type="button" className="font-bold underline" onClick={() => setImportStatusFilter('')}>{isRtl ? 'הצג הכול' : 'Show all'}</button></div> : null}
                             {isMobileLayout ? (
                             <div className="max-h-80 overflow-auto">
                               <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                                {importPreviewRows.map((row) => (
+                                {filteredImportRows.map((row) => (
                                   <div key={`${row.rowNumber}-${row.title}`} className="space-y-3 bg-white px-4 py-4 dark:bg-slate-900/70">
                                     <div className="flex items-start justify-between gap-3">
                                       <div className="min-w-0 space-y-1">
@@ -1352,7 +1382,7 @@ export default function AddEvent({
                                   </tr>
                                 </thead>
                                 <tbody>
-                                  {importPreviewRows.map((row) => (
+                                  {filteredImportRows.map((row) => (
                                     <tr key={`${row.rowNumber}-${row.title}`} className="align-top text-sm text-slate-700 dark:text-slate-200">
                                       <td className="border-b border-slate-100 px-2 py-3 dark:border-slate-800">{row.displayIndex}</td>
                                       <td className="border-b border-slate-100 px-2 py-3 font-medium dark:border-slate-800">{row.title || '-'}</td>
