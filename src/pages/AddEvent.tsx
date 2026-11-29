@@ -242,6 +242,7 @@ export default function AddEvent({
 
   const {
     canConfirmImport,
+    confirmImportHebrewDateRepair,
     getImportFallbackSelection,
     getImportRowStatus,
     handleConfirmImport,
@@ -728,6 +729,19 @@ export default function AddEvent({
   };
 
   const renderImportRowStatus = (row: ImportPreviewRow) => {
+    if (row.dateWasRepaired && !row.dateRepairConfirmed && row.validation?.isValid) {
+      return (
+        <div className="space-y-2">
+          <div className="rounded-lg bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+            {isRtl ? '\u05d1\u05d3\u05d5\u05e7 \u05d0\u05ea \u05d4\u05ea\u05d9\u05e7\u05d5\u05df \u05dc\u05ea\u05d0\u05e8\u05d9\u05da \u05d5\u05d0\u05e9\u05e8 \u05d0\u05d5\u05ea\u05d5' : 'Review and confirm the corrected date'}
+          </div>
+          <button type="button" onClick={() => confirmImportHebrewDateRepair(row.rowNumber)}
+            className="w-full rounded-lg bg-[#0038A8] px-3 py-2 text-xs font-bold text-white hover:bg-blue-800">
+            {isRtl ? '\u05d0\u05d9\u05e9\u05d5\u05e8 \u05d4\u05ea\u05d9\u05e7\u05d5\u05df' : 'Confirm correction'}
+          </button>
+        </div>
+      );
+    }
     if (row.needsFallbackDecision) {
       return (
         <div className="space-y-2">
@@ -1391,48 +1405,7 @@ export default function AddEvent({
                                         {renderImportDateCell(row)}
                                       </td>
                                       <td className="border-b border-slate-100 px-2 py-3 dark:border-slate-800">{row.occurrences}</td>
-                                      <td className="border-b border-slate-100 px-2 py-3 dark:border-slate-800">
-                                        {row.needsFallbackDecision ? (
-                                          <div className="space-y-2">
-                                            <div className={`rounded-lg px-2 py-1 text-xs font-medium ${
-                                              getImportFallbackSelection(row.rowNumber)
-                                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                                                : 'bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-200'
-                                            }`}>
-                                              {getImportFallbackSelection(row.rowNumber)
-                                                ? t('bulkImportRowDecisionSelected', { defaultValue: '\u05e0\u05d1\u05d7\u05e8 \u05d8\u05d9\u05e4\u05d5\u05dc \u05dc\u05ea\u05d0\u05e8\u05d9\u05da \u05d4\u05de\u05d9\u05d5\u05d7\u05d3' })
-                                                : t('bulkImportRowNeedsDecision', { defaultValue: '\u05e0\u05d3\u05e8\u05e9 \u05dc\u05d1\u05d7\u05d5\u05e8 \u05d8\u05d9\u05e4\u05d5\u05dc \u05dc\u05ea\u05d0\u05e8\u05d9\u05da \u05de\u05d9\u05d5\u05d7\u05d3' })}
-                                            </div>
-                                            <select
-                                              value={getImportFallbackSelection(row.rowNumber)}
-                                              onChange={(event) =>
-                                                updateImportFallbackSelection(
-                                                  row.rowNumber,
-                                                  event.target.value as FallbackChoice | '',
-                                                )
-                                              }
-                                              className="w-full rounded-lg border border-amber-200 bg-white px-2 py-2 text-xs font-medium text-slate-700 outline-none focus:border-[#0038A8] dark:border-amber-900/30 dark:bg-slate-900 dark:text-slate-200"
-                                            >
-                                              <option value="">{t('bulkImportFallbackSelect', { defaultValue: '\u05d1\u05d7\u05e8 \u05d8\u05d9\u05e4\u05d5\u05dc' })}</option>
-                                              <option value="29th">{t('bulkImportFallback29', { defaultValue: '\u05dc\u05d4\u05e2\u05d1\u05d9\u05e8 \u05dc-\u05db\u05f4\u05d8 \u05d1\u05d0\u05d5\u05ea\u05d5 \u05d7\u05d5\u05d3\u05e9' })}</option>
-                                              <option value="1st">{t('bulkImportFallback1st', { defaultValue: '\u05dc\u05d3\u05d7\u05d5\u05ea \u05dc-\u05d0\u05f3 \u05d1\u05d7\u05d5\u05d3\u05e9 \u05d4\u05d1\u05d0' })}</option>
-                                              <option value="skip">{t('bulkImportFallbackSkip', { defaultValue: '\u05dc\u05d3\u05dc\u05d2 \u05e2\u05dc \u05d0\u05d5\u05ea\u05d4 \u05e9\u05e0\u05d4' })}</option>
-                                            </select>
-                                          </div>
-                                        ) : getImportRowStatus(row) === 'valid' ? (
-                                          <span className="inline-flex rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-                                            {t('bulkImportRowValid', { defaultValue: '\u05ea\u05e7\u05d9\u05df \u05dc\u05ea\u05e6\u05d5\u05d2\u05d4' })}
-                                          </span>
-                                        ) : (
-                                          <div className="space-y-1">
-                                            {row.issues.map((issue) => (
-                                              <div key={issue} className="rounded-lg bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-                                                {issue}
-                                              </div>
-                                            ))}
-                                          </div>
-                                        )}
-                                      </td>
+                                      <td className="border-b border-slate-100 px-2 py-3 dark:border-slate-800">{renderImportRowStatus(row)}</td>
                                       <td className="border-b border-slate-100 px-2 py-3 dark:border-slate-800">
                                         {getImportRowStatus(row) === 'invalid' ? (
                                           <button
