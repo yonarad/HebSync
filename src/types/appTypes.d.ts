@@ -67,6 +67,8 @@ export interface ImportPreviewRow {
   issues: string[];
   validation: SourceDateValidation | null;
   needsFallbackDecision: boolean;
+  dateWasRepaired?: boolean;
+  dateRepairConfirmed?: boolean;
 }
 
 export interface PreviewOccurrence {
