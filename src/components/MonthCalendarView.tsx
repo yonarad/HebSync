@@ -140,7 +140,7 @@ export function MonthCalendarView({
                 includeRoshChodesh: showRoshChodesh,
                 includeSpecialShabbat: showSpecialShabbat,
                 locale: getHolidayLocale(isRtl),
-              }).join(' \u05f2²\u05b2· ')
+              }).join(' · ')
             : '';
         const visibleEventCount = visibleEventCounts[dayKey] ?? maxVisibleMonthEvents;
 
