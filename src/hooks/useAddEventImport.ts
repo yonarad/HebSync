@@ -188,7 +188,7 @@ export default function useAddEventImport({
       return 'needs_decision';
     }
     if (row.dateWasRepaired && !row.dateRepairConfirmed && row.validation?.isValid) {
-      return 'needs_decision';
+      return 'invalid';
     }
 
     return 'valid';
