@@ -183,11 +183,15 @@ export default function useAddEventImport({
     importFallbackSelections[rowNumber] ?? '';
 
   const getImportRowStatus = (row: ImportPreviewRow): ImportRowStatus => {
+    if (row.issues.length > 0) return 'invalid';
     if (row.needsFallbackDecision && !getImportFallbackSelection(row.rowNumber)) {
       return 'needs_decision';
     }
+    if (row.dateWasRepaired && !row.dateRepairConfirmed && row.validation?.isValid) {
+      return 'needs_decision';
+    }
 
-    return row.issues.length > 0 ? 'invalid' : 'valid';
+    return 'valid';
   };
 
   const updateImportFallbackSelection = (
@@ -217,11 +221,19 @@ export default function useAddEventImport({
         dayLabel: gematriya(dayValue),
         validation,
         issues,
+        dateWasRepaired: true,
+        dateRepairConfirmed: false,
         needsFallbackDecision: requires30thFallbackDecision(monthId, dayValue) &&
           (validation.reason === 'ok' || validation.reason === 'missing_flexible_30th'),
       };
     }));
     setImportFallbackSelections((prev) => ({ ...prev, [rowNumber]: '' }));
+  };
+
+  const confirmImportHebrewDateRepair = (rowNumber: number) => {
+    setImportPreviewRows((prev) => prev.map((row) => row.rowNumber === rowNumber
+      ? { ...row, dateRepairConfirmed: true }
+      : row));
   };
 
   const removeImportPreviewRow = (rowNumber: number) => {
@@ -774,5 +786,6 @@ export default function useAddEventImport({
     selectedImportFile,
     updateImportFallbackSelection,
     updateImportHebrewDate,
+    confirmImportHebrewDateRepair,
   };
 }
