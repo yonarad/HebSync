@@ -168,7 +168,7 @@ export function DayEventsPopover({
           includeRoshChodesh: showRoshChodesh,
           includeSpecialShabbat: showSpecialShabbat,
           locale: getHolidayLocale(isRtl),
-        }).join(' \u05b2· ')
+        }).join(' · ')
       : '';
 
   return (
