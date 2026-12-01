@@ -328,6 +328,88 @@ describe('useCalendarEventActions', () => {
     );
   });
 
+  it('passes Hebrew date edits to the entire series update', async () => {
+    vi.mocked(updateRecurringEventScope).mockResolvedValueOnce({
+      id: 'series1',
+      summary: 'Birthday',
+    } as never);
+
+    const { result } = renderHook(() =>
+      useCalendarEventActions({
+        hasWriteAccess: true,
+        promptForEditingUpgrade,
+        t,
+        loadCalendarData,
+        loadEvents,
+        onDeleteSuccess,
+        onUpdateSuccess,
+      }),
+    );
+
+    act(() => {
+      result.current.handleEventClick({
+        id: 'series1',
+        calendarId: 'cal1',
+        summary: 'Birthday',
+        start: { date: '2026-04-02' },
+        recurrence: ['RDATE;VALUE=DATE:20270422'],
+        extendedProperties: {
+          private: {
+            appIdentifier: 'MyHebrewCalendar',
+            originalHebrewYear: '5786',
+            originalHebrewMonth: 'Nisan',
+            originalHebrewDay: '15',
+            occurrenceCount: '2',
+          },
+        },
+      });
+      result.current.setEditHebrewYear('5787');
+      result.current.setEditHebrewMonth('Iyyar');
+      result.current.setEditHebrewDay('10');
+      result.current.setEditHebrewDateChanged(true);
+    });
+
+    await act(async () => {
+      await result.current.handleUpdate('series');
+    });
+
+    expect(updateRecurringEventScope).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'series1' }),
+      expect.objectContaining({ summary: 'Birthday' }),
+      'series',
+      { year: 5787, month: 'Iyyar', day: 10, fallback: 'skip', occurrenceCount: undefined },
+    );
+  });
+
+  it('recovers legacy special dates and leaves a missing fallback for the user to choose', () => {
+    const { result } = renderHook(() =>
+      useCalendarEventActions({
+        hasWriteAccess: true,
+        promptForEditingUpgrade,
+        t,
+        loadCalendarData,
+        loadEvents,
+        onDeleteSuccess,
+        onUpdateSuccess,
+      }),
+    );
+
+    act(() => {
+      result.current.handleEventClick({
+        id: 'legacy-series',
+        calendarId: 'cal1',
+        start: { date: '2026-10-12' },
+        recurrence: ['RDATE;VALUE=DATE:20271002'],
+        extendedProperties: { private: { appIdentifier: 'MyHebrewCalendar', originalHebrewYear: '5787' } },
+        description: '\u05ea\u05d0\u05e8\u05d9\u05da \u05de\u05d9\u05d5\u05d7\u05d3: \u05dc\u05f3 \u05d1\u05d7\u05e9\u05d5\u05d5\u05df.',
+      });
+    });
+
+    expect(result.current.editHebrewMonth).toBe('Cheshvan');
+    expect(result.current.editHebrewDay).toBe('30');
+    expect(result.current.editMissingDateFallback).toBe('');
+  });
+
   it('shows an alert when update fails', async () => {
     vi.spyOn(window, 'alert').mockImplementation(() => {});
     vi.mocked(updateEvent).mockRejectedValueOnce(new Error('boom'));

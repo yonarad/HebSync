@@ -37,6 +37,10 @@ interface CreateEventPayload {
       originalHebrewYear: string;
       eventID: string;
       category: string;
+      originalHebrewMonth: string;
+      originalHebrewDay: string;
+      missingDateFallback: string;
+      occurrenceCount: string;
     };
   };
 }
@@ -192,6 +196,10 @@ export async function createHebcalEvent(
         originalHebrewYear: String(originalHebrewYear),
         eventID: eventId,
         category,
+        originalHebrewMonth: String(options.specialDate?.monthName || ''),
+        originalHebrewDay: String(options.specialDate?.day || ''),
+        missingDateFallback: options.specialDate?.fallback || '',
+        occurrenceCount: String(rdates.length),
       },
     },
   };

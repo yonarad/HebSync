@@ -387,7 +387,7 @@ describe('useAddEventImport', () => {
       'VALUE=DATE:20260508',
       'cal1',
       'note',
-      { specialDate: null },
+      { specialDate: { monthName: 'Iyyar', day: 21, fallback: 'skip' } },
     );
   });
 });

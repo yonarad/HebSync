@@ -383,7 +383,7 @@ describe('googleApi client utilities', () => {
   });
 
   it('creates, updates, and deletes events through the server endpoints', async () => {
-    vi.spyOn(globalThis, 'fetch')
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -458,6 +458,14 @@ describe('googleApi client utilities', () => {
     const deleted = await deleteEvent('cal1', 'evt-created');
 
     expect(created.id).toBe('evt-created');
+    const createBody = JSON.parse(String(fetchSpy.mock.calls[1][1]?.body));
+    expect(createBody.eventPayload.extendedProperties.private).toMatchObject({
+      originalHebrewYear: '5784',
+      originalHebrewMonth: 'Cheshvan',
+      originalHebrewDay: '30',
+      missingDateFallback: '29th',
+      occurrenceCount: '2',
+    });
     expect(updated.summary).toBe('Updated birthday');
     expect(deleted).toBe(true);
   });

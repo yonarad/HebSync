@@ -244,16 +244,11 @@ export default function useAddEventPreviewSubmit({
       await Promise.all(
         selectedCalendarIds.map((calendarId) => {
           const options: CreateHebcalEventOptions = {
-            specialDate: requires30thFallbackDecision(
-              targetParts.targetMonth,
-              targetParts.targetDay,
-            )
-              ? {
-                  monthName: targetParts.targetMonth,
-                  day: targetParts.targetDay,
-                  fallback: fallback30th,
-                }
-              : null,
+            specialDate: {
+              monthName: targetParts.targetMonth,
+              day: targetParts.targetDay,
+              fallback: fallback30th,
+            },
           };
 
           if (reminderSettings) {

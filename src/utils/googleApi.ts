@@ -43,4 +43,5 @@ export {
   supportsFutureScopedChanges,
   updateRecurringEventScope,
   type RecurringEventActionScope,
+  type HebrewSeriesDateChange,
 } from './googleApiRecurring';

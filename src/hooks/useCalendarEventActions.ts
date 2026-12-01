@@ -3,15 +3,17 @@ import {
   deleteEvent,
   deleteRecurringEventScope,
   type RecurringEventActionScope,
+  type HebrewSeriesDateChange,
   updateEvent,
   updateRecurringEventScope,
 } from '../utils/googleApi';
-import type { EventReminderSettings, GoogleCalendarEvent } from '../types/appTypes';
+import type { EventReminderSettings, FallbackChoice, GoogleCalendarEvent } from '../types/appTypes';
 import {
   buildGoogleEventReminders,
   DEFAULT_REMINDER_SETTINGS,
   getReminderSettingsFromGoogleEvent,
 } from '../utils/googleCalendarReminders';
+import { gregorianToHebrew, requires30thFallbackDecision } from '../utils/hebcal';
 
 interface UseCalendarEventActionsParams {
   hasWriteAccess: boolean;
@@ -36,6 +38,12 @@ export default function useCalendarEventActions({
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [editHebrewYear, setEditHebrewYear] = useState('');
+  const [editHebrewMonth, setEditHebrewMonth] = useState('');
+  const [editHebrewDay, setEditHebrewDay] = useState('');
+  const [editOccurrenceCount, setEditOccurrenceCount] = useState('');
+  const [editMissingDateFallback, setEditMissingDateFallback] = useState<FallbackChoice | ''>('');
+  const [editHebrewDateChanged, setEditHebrewDateChanged] = useState(false);
   const [editReminderSettings, setEditReminderSettingsState] = useState<EventReminderSettings>(DEFAULT_REMINDER_SETTINGS);
   const [isReminderUnsupported, setIsReminderUnsupported] = useState(false);
   const [hasReminderChanged, setHasReminderChanged] = useState(false);
@@ -47,6 +55,18 @@ export default function useCalendarEventActions({
     setSelectedEvent(event);
     setEditTitle(event.summary || '');
     setEditDesc(event.description || '');
+    const privateProps = event.extendedProperties?.private || {};
+    const eventDate = event.start?.date || event.originalStartTime?.date || event.start?.dateTime;
+    const inferredDate = eventDate
+      ? gregorianToHebrew(new Date(eventDate.length === 10 ? `${eventDate}T12:00:00` : eventDate))
+      : null;
+    const legacySpecialDate = inferLegacySpecialDate(event.description || '');
+    setEditHebrewYear(privateProps.originalHebrewYear || String(inferredDate?.getFullYear() || ''));
+    setEditHebrewMonth(privateProps.originalHebrewMonth || legacySpecialDate.month || inferredDate?.getMonthName() || '');
+    setEditHebrewDay(privateProps.originalHebrewDay || (legacySpecialDate.month ? '30' : String(inferredDate?.getDate() || '')));
+    setEditOccurrenceCount('');
+    setEditMissingDateFallback(privateProps.missingDateFallback || legacySpecialDate.fallback || '');
+    setEditHebrewDateChanged(false);
     setEditReminderSettingsState(parsedReminders.settings);
     setIsReminderUnsupported(parsedReminders.isUnsupported);
     setHasReminderChanged(false);
@@ -109,11 +129,41 @@ export default function useCalendarEventActions({
       if (hasReminderChanged) {
         updates.reminders = buildGoogleEventReminders(editReminderSettings);
       }
+      let hebrewDateChange: HebrewSeriesDateChange | undefined;
+      const isHebrewSeries = Boolean(
+        eventBeforeUpdate.extendedProperties?.private?.appIdentifier === 'MyHebrewCalendar' &&
+        (eventBeforeUpdate.recurringEventId || eventBeforeUpdate.recurrence?.length),
+      );
+      const year = Number(editHebrewYear);
+      const day = Number(editHebrewDay);
+      const dateWasEdited = isHebrewSeries && (editHebrewDateChanged || Boolean(editOccurrenceCount));
+      if (dateWasEdited) {
+        if (!Number.isInteger(year) || year < 1 || !Number.isInteger(day) || day < 1 || day > 30 || !editHebrewMonth) {
+          throw new Error('Invalid Hebrew date');
+        }
+        const needsFallback = requires30thFallbackDecision(editHebrewMonth, day);
+        if (needsFallback && !editMissingDateFallback) {
+          throw new Error('Choose how to handle missing Hebrew dates');
+        }
+        const requestedCount = editOccurrenceCount ? Number(editOccurrenceCount) : undefined;
+        if (requestedCount !== undefined && (!Number.isInteger(requestedCount) || requestedCount < 1)) {
+          throw new Error('Occurrence count must be a positive whole number');
+        }
+        hebrewDateChange = {
+          year,
+          month: editHebrewMonth,
+          day,
+          fallback: (editMissingDateFallback || 'skip') as FallbackChoice,
+          occurrenceCount: requestedCount,
+        };
+      }
       let updatedEvent: GoogleCalendarEvent;
       if (scope === 'single') {
         updatedEvent = await updateEvent(selectedEvent.calendarId, selectedEvent.id, updates);
       } else {
-        updatedEvent = await updateRecurringEventScope(selectedEvent, updates, scope);
+        updatedEvent = hebrewDateChange
+          ? await updateRecurringEventScope(selectedEvent, updates, scope, hebrewDateChange)
+          : await updateRecurringEventScope(selectedEvent, updates, scope);
       }
       setIsEditing(false);
       setSelectedEvent(null);
@@ -135,6 +185,12 @@ export default function useCalendarEventActions({
 
   return {
     editDesc,
+    editHebrewDay,
+    editHebrewMonth,
+    editHebrewYear,
+    editHebrewDateChanged,
+    editMissingDateFallback,
+    editOccurrenceCount,
     editReminderSettings,
     editTitle,
     handleDelete,
@@ -146,9 +202,34 @@ export default function useCalendarEventActions({
     isUpdating,
     selectedEvent,
     setEditDesc,
+    setEditHebrewDay,
+    setEditHebrewMonth,
+    setEditHebrewYear,
+    setEditHebrewDateChanged,
+    setEditMissingDateFallback,
+    setEditOccurrenceCount,
     setEditReminderSettings,
     setEditTitle,
     setIsEditing,
     setSelectedEvent,
   };
+}
+
+function inferLegacySpecialDate(description: string): {
+  month: string;
+  fallback: FallbackChoice | '';
+} {
+  const monthLabels: Record<string, string> = {
+    Cheshvan: '\u05d7\u05e9\u05d5\u05d5\u05df',
+    Kislev: '\u05db\u05e1\u05dc\u05d5',
+    'Adar I': '\u05d0\u05d3\u05e8 \u05d0\u05f3',
+  };
+  const month = Object.entries(monthLabels).find(([, label]) =>
+    description.includes(`\u05ea\u05d0\u05e8\u05d9\u05da \u05de\u05d9\u05d5\u05d7\u05d3: \u05dc\u05f3 \u05d1${label}`),
+  )?.[0] || '';
+  let fallback: FallbackChoice | '' = '';
+  if (description.includes('\u05de\u05d5\u05e7\u05d3\u05dd \u05dc\u05db')) fallback = '29th';
+  else if (description.includes('\u05e0\u05d3\u05d7\u05d4 \u05dc\u05d0')) fallback = '1st';
+  else if (description.includes('\u05d0\u05d5\u05ea\u05d4 \u05e9\u05e0\u05d4 \u05de\u05d3\u05d5\u05dc\u05d2\u05ea')) fallback = 'skip';
+  return { month, fallback };
 }
