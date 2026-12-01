@@ -13,7 +13,13 @@ import {
   DEFAULT_REMINDER_SETTINGS,
   getReminderSettingsFromGoogleEvent,
 } from '../utils/googleCalendarReminders';
-import { gregorianToHebrew, requires30thFallbackDecision } from '../utils/hebcal';
+import {
+  formatHebrewYear,
+  gematriya,
+  gregorianToHebrew,
+  requires30thFallbackDecision,
+} from '../utils/hebcal';
+import { parseHebrewNumeral } from '../utils/hebrewNumerals';
 
 interface UseCalendarEventActionsParams {
   hasWriteAccess: boolean;
@@ -61,9 +67,11 @@ export default function useCalendarEventActions({
       ? gregorianToHebrew(new Date(eventDate.length === 10 ? `${eventDate}T12:00:00` : eventDate))
       : null;
     const legacySpecialDate = inferLegacySpecialDate(event.description || '');
-    setEditHebrewYear(privateProps.originalHebrewYear || String(inferredDate?.getFullYear() || ''));
+    const originalYear = Number(privateProps.originalHebrewYear || inferredDate?.getFullYear());
+    setEditHebrewYear(Number.isFinite(originalYear) && originalYear > 0 ? formatHebrewYear(originalYear) : '');
     setEditHebrewMonth(privateProps.originalHebrewMonth || legacySpecialDate.month || inferredDate?.getMonthName() || '');
-    setEditHebrewDay(privateProps.originalHebrewDay || (legacySpecialDate.month ? '30' : String(inferredDate?.getDate() || '')));
+    const originalDay = Number(privateProps.originalHebrewDay || (legacySpecialDate.month ? '30' : inferredDate?.getDate()));
+    setEditHebrewDay(Number.isInteger(originalDay) && originalDay > 0 ? gematriya(originalDay) : '');
     setEditOccurrenceCount('');
     setEditMissingDateFallback(privateProps.missingDateFallback || legacySpecialDate.fallback || '');
     setEditHebrewDateChanged(false);
@@ -134,11 +142,11 @@ export default function useCalendarEventActions({
         eventBeforeUpdate.extendedProperties?.private?.appIdentifier === 'MyHebrewCalendar' &&
         (eventBeforeUpdate.recurringEventId || eventBeforeUpdate.recurrence?.length),
       );
-      const year = Number(editHebrewYear);
-      const day = Number(editHebrewDay);
+      const year = parseHebrewNumeral(editHebrewYear, true);
+      const day = parseHebrewNumeral(editHebrewDay);
       const dateWasEdited = isHebrewSeries && (editHebrewDateChanged || Boolean(editOccurrenceCount));
       if (dateWasEdited) {
-        if (!Number.isInteger(year) || year < 1 || !Number.isInteger(day) || day < 1 || day > 30 || !editHebrewMonth) {
+        if (year === null || !Number.isInteger(year) || year < 1 || day === null || !Number.isInteger(day) || day < 1 || day > 30 || !editHebrewMonth) {
           throw new Error('Invalid Hebrew date');
         }
         const needsFallback = requires30thFallbackDecision(editHebrewMonth, day);

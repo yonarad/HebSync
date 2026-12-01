@@ -19,6 +19,7 @@ export {
 export {
   buildSpecialDateMetadata,
   buildOriginalYearMetadata,
+  updateOriginalYearMetadata,
   chunkRdates,
   getCreatedByMetadataLabel,
 } from './googleApiSpecialDates';

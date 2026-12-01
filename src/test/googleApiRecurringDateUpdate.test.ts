@@ -24,6 +24,7 @@ describe('updateRecurringEventScope Hebrew date changes', () => {
       id: 'series-1',
       calendarId: 'calendar-1',
       summary: 'Birthday',
+      description: 'Family notes\n\n---\n\u05e9\u05e0\u05ea \u05de\u05e7\u05d5\u05e8: \u05d4\u05f3\u05ea\u05e9\u05e2\u05f4\u05d5 - 5776',
       start: { date: '2026-04-02' },
       end: { date: '2026-04-02' },
       recurrence: ['RDATE;VALUE=DATE:20270422,20280411'],
@@ -44,6 +45,9 @@ describe('updateRecurringEventScope Hebrew date changes', () => {
     const [, seriesId, patch] = updateEvent.mock.calls[0];
     expect(seriesId).toBe('series-1');
     expect(patch.summary).toBe('Birthday updated');
+    expect(patch.description).toContain('Family notes');
+    expect(patch.description).toContain('5787');
+    expect(patch.description).not.toContain('5776');
     expect(patch.start.date).toBe('2027-05-17');
     expect(patch.recurrence).toHaveLength(1);
     expect(patch.recurrence[0]).toMatch(/^RDATE;VALUE=DATE:/);

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Trash2, LogIn, LogOut, X, Menu, LoaderCircle, Download, Search, ExternalLink } from 'lucide-react';
 import { HDate } from '@hebcal/core';
 import { HEBREW_MONTHS, requires30thFallbackDecision } from '../utils/hebcal';
+import { parseHebrewNumeral } from '../utils/hebrewNumerals';
 import Logo from '../components/Logo';
 import LoginModal from '../components/LoginModal';
 import {
@@ -1381,7 +1382,7 @@ export default function MyCalendar() {
                       <div className="grid grid-cols-3 gap-2">
                         <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                           {t('hebrewYear')}
-                          <input type="number" min="1" value={editHebrewYear} onChange={(e) => { setEditHebrewYear(e.target.value); setEditHebrewDateChanged(true); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                          <input type="text" inputMode="text" dir="rtl" value={editHebrewYear} onChange={(e) => { setEditHebrewYear(e.target.value); setEditHebrewDateChanged(true); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
                         </label>
                         <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                           {t('month')}
@@ -1392,14 +1393,14 @@ export default function MyCalendar() {
                         </label>
                         <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                           {t('day')}
-                          <input type="number" min="1" max="30" value={editHebrewDay} onChange={(e) => { setEditHebrewDay(e.target.value); setEditHebrewDateChanged(true); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                          <input type="text" inputMode="text" dir="rtl" value={editHebrewDay} onChange={(e) => { setEditHebrewDay(e.target.value); setEditHebrewDateChanged(true); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
                         </label>
                       </div>
                       <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
                         {t('changeOccurrenceCount')}
                         <input type="number" min="1" value={editOccurrenceCount} onChange={(e) => setEditOccurrenceCount(e.target.value)} placeholder={t('keepCurrentOccurrenceCount')} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
                       </label>
-                      {requires30thFallbackDecision(editHebrewMonth, editHebrewDay) ? (
+                      {requires30thFallbackDecision(editHebrewMonth, parseHebrewNumeral(editHebrewDay) ?? 0) ? (
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
                           {t('missingHebrewDateChoice')}
                           <select value={editMissingDateFallback} onChange={(e) => { setEditMissingDateFallback(e.target.value as '29th' | '1st' | 'skip'); setEditHebrewDateChanged(true); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">

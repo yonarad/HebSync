@@ -406,7 +406,7 @@ describe('useCalendarEventActions', () => {
     });
 
     expect(result.current.editHebrewMonth).toBe('Cheshvan');
-    expect(result.current.editHebrewDay).toBe('30');
+    expect(result.current.editHebrewDay).toBe('\u05dc\u05f3');
     expect(result.current.editMissingDateFallback).toBe('');
   });
 

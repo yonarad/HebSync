@@ -8,7 +8,7 @@ import {
   fetchEvent,
   updateEvent,
 } from './googleApiEvents';
-import { chunkRdates } from './googleApiSpecialDates';
+import { chunkRdates, updateOriginalYearMetadata } from './googleApiSpecialDates';
 import { generateRdates } from './hebcalPreviewUtils';
 import type { FallbackChoice } from '../types/appTypes';
 
@@ -70,6 +70,10 @@ export async function updateRecurringEventScope(
       const oldPrivate = seriesEvent.extendedProperties?.private || {};
       const dateUpdates: Partial<GoogleCalendarEvent> = {
         ...updates,
+        description: updateOriginalYearMetadata(
+          updates.description ?? seriesEvent.description ?? '',
+          hebrewDateChange.year,
+        ),
         start: { date: firstIso },
         end: { date: firstIso },
         recurrence: chunkRdates(dates.slice(1)),
