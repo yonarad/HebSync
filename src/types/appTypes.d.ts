@@ -101,6 +101,10 @@ export interface GoogleEventPrivateProperties {
   originalHebrewYear?: string;
   eventID?: string;
   category?: string;
+  originalHebrewMonth?: string;
+  originalHebrewDay?: string;
+  missingDateFallback?: FallbackChoice;
+  occurrenceCount?: string;
   [key: string]: string | undefined;
 }
 

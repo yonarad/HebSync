@@ -19,6 +19,7 @@ export {
 export {
   buildSpecialDateMetadata,
   buildOriginalYearMetadata,
+  updateOriginalYearMetadata,
   chunkRdates,
   getCreatedByMetadataLabel,
 } from './googleApiSpecialDates';
@@ -43,4 +44,5 @@ export {
   supportsFutureScopedChanges,
   updateRecurringEventScope,
   type RecurringEventActionScope,
+  type HebrewSeriesDateChange,
 } from './googleApiRecurring';

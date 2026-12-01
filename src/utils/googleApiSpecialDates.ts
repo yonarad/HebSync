@@ -24,6 +24,22 @@ export function buildOriginalYearMetadata(originalHebrewYear: string | number): 
     : `${ORIGINAL_YEAR_PREFIX}${originalHebrewYear}`;
 }
 
+export function updateOriginalYearMetadata(
+  description: string,
+  originalHebrewYear: string | number,
+): string {
+  const metadataLine = buildOriginalYearMetadata(originalHebrewYear);
+  const existingLine = new RegExp(`^${ORIGINAL_YEAR_PREFIX}.*$`, 'm');
+  if (existingLine.test(description)) {
+    return description.replace(existingLine, metadataLine);
+  }
+
+  const trimmedDescription = description.trimEnd();
+  return trimmedDescription
+    ? `${trimmedDescription}\n${metadataLine}`
+    : metadataLine;
+}
+
 export function getCreatedByMetadataLabel(): string {
   return CREATED_BY_LABEL;
 }

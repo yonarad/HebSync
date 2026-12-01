@@ -2,6 +2,14 @@ import { lazy, Suspense, useState, useEffect, useRef, type KeyboardEvent } from 
 import { useNavigate } from 'react-router-dom';
 import { Trash2, LogIn, LogOut, X, Menu, LoaderCircle, Download, Search, ExternalLink } from 'lucide-react';
 import { HDate } from '@hebcal/core';
+import {
+  formatHebrewYear,
+  gematriya,
+  getDaysInHebrewMonth,
+  getMonthsForYear,
+  requires30thFallbackDecision,
+} from '../utils/hebcal';
+import { parseHebrewNumeral } from '../utils/hebrewNumerals';
 import Logo from '../components/Logo';
 import LoginModal from '../components/LoginModal';
 import {
@@ -278,6 +286,12 @@ export default function MyCalendar() {
 
   const {
     editDesc,
+    editHebrewDay,
+    editHebrewDateChanged,
+    editHebrewMonth,
+    editHebrewYear,
+    editMissingDateFallback,
+    editOccurrenceCount,
     editTitle,
     handleDelete,
     handleEventClick,
@@ -288,6 +302,12 @@ export default function MyCalendar() {
     isUpdating,
     selectedEvent,
     setEditDesc,
+    setEditHebrewDay,
+    setEditHebrewDateChanged,
+    setEditHebrewMonth,
+    setEditHebrewYear,
+    setEditMissingDateFallback,
+    setEditOccurrenceCount,
     setEditReminderSettings,
     setEditTitle,
     setIsEditing,
@@ -854,6 +874,19 @@ export default function MyCalendar() {
   };
 
   const showRecurringFutureOption = supportsFutureScopedChanges(selectedEvent);
+  const currentHebrewYear = new HDate().getFullYear();
+  const selectedEditYear = parseHebrewNumeral(editHebrewYear, true) || currentHebrewYear;
+  const selectedEditDay = parseHebrewNumeral(editHebrewDay) || 1;
+  const editYearOptions = [...new Set([
+    ...Array.from({ length: 121 }, (_, index) => currentHebrewYear - index),
+    selectedEditYear,
+  ])].sort((a, b) => b - a);
+  const editMonthOptions = getMonthsForYear(selectedEditYear);
+  const selectedEditMonth = editMonthOptions.some((month) => month.id === editHebrewMonth)
+    ? editHebrewMonth
+    : editMonthOptions[0]?.id || 'Tishrei';
+  const editDayCount = getDaysInHebrewMonth(selectedEditYear, selectedEditMonth);
+  const editDayOptions = Array.from({ length: Math.max(editDayCount, selectedEditDay) }, (_, index) => index + 1);
   const isRecurringActionPending =
     (recurringActionMode === 'delete' && isDeleting) ||
     (recurringActionMode === 'update' && isUpdating);
@@ -880,6 +913,15 @@ export default function MyCalendar() {
         }]
       : []),
   ];
+  const isRecalculatingHebrewSeries = Boolean(
+    recurringActionMode === 'update' &&
+    selectedEvent?.extendedProperties?.private?.appIdentifier === 'MyHebrewCalendar' &&
+    isRecurringEvent(selectedEvent) &&
+    (editHebrewDateChanged || editOccurrenceCount),
+  );
+  const visibleRecurringScopeOptions = isRecalculatingHebrewSeries
+    ? recurringScopeOptions.filter((option) => option.value === 'series')
+    : recurringScopeOptions;
 
   return (
     <div className={`h-full min-h-0 overflow-hidden bg-slate-50 dark:bg-slate-900 font-sans flex flex-col ${isRtl ? 'text-right' : 'text-left'}`} dir={isRtl ? 'rtl' : 'ltr'}>
@@ -1350,6 +1392,77 @@ export default function MyCalendar() {
                 <div className="space-y-4">
                   <input type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} className="w-full rounded-xl border border-slate-200 p-3 text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#0038A8] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500" placeholder={t('eventName')} />
                   <textarea value={editDesc} onChange={(e) => setEditDesc(e.target.value)} rows={4} className="w-full resize-none rounded-xl border border-slate-200 p-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#0038A8] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500" placeholder={t('description')} />
+                  {selectedEvent.extendedProperties?.private?.appIdentifier === 'MyHebrewCalendar' && isRecurringEvent(selectedEvent) ? (
+                    <section className="space-y-3 rounded-2xl border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/20" aria-label={t('editRecurringHebrewDate')}>
+                      <div>
+                        <h3 className="font-bold text-slate-900 dark:text-slate-100">{t('editRecurringHebrewDate')}</h3>
+                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{t('editRecurringHebrewDateHint')}</p>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          {t('hebrewYear')}
+                          <select value={selectedEditYear} onChange={(e) => {
+                            const nextYear = Number(e.target.value);
+                            const nextMonths = getMonthsForYear(nextYear);
+                            const nextMonth = nextMonths.some((month) => month.id === editHebrewMonth)
+                              ? editHebrewMonth
+                              : editHebrewMonth === 'Adar' ? 'Adar II' : 'Adar';
+                            const resolvedMonth = nextMonths.some((month) => month.id === nextMonth)
+                              ? nextMonth
+                              : nextMonths[0]?.id || 'Tishrei';
+                            const dayLimit = getDaysInHebrewMonth(nextYear, resolvedMonth);
+                            setEditHebrewYear(isRtl ? formatHebrewYear(nextYear) : String(nextYear));
+                            setEditHebrewMonth(resolvedMonth);
+                            if (selectedEditDay > dayLimit) {
+                              setEditHebrewDay(isRtl ? gematriya(dayLimit) : String(dayLimit));
+                            }
+                            setEditHebrewDateChanged(true);
+                          }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                            {editYearOptions.map((yearOption) => <option key={yearOption} value={yearOption}>{isRtl ? formatHebrewYear(yearOption) : yearOption}</option>)}
+                          </select>
+                        </label>
+                        <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          {t('month')}
+                          <select value={selectedEditMonth} onChange={(e) => {
+                            const nextMonth = e.target.value;
+                            const dayLimit = getDaysInHebrewMonth(selectedEditYear, nextMonth);
+                            setEditHebrewMonth(nextMonth);
+                            if (selectedEditDay > dayLimit) {
+                              setEditHebrewDay(isRtl ? gematriya(dayLimit) : String(dayLimit));
+                            }
+                            setEditHebrewDateChanged(true);
+                          }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                            {editMonthOptions.map((month) => <option key={month.id} value={month.id}>{isRtl ? month.label : month.id}</option>)}
+                          </select>
+                        </label>
+                        <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          {t('day')}
+                          <select value={selectedEditDay} onChange={(e) => {
+                            const nextDay = Number(e.target.value);
+                            setEditHebrewDay(isRtl ? gematriya(nextDay) : String(nextDay));
+                            setEditHebrewDateChanged(true);
+                          }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                            {editDayOptions.map((dayOption) => <option key={dayOption} value={dayOption}>{isRtl ? gematriya(dayOption) : dayOption}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        {t('changeOccurrenceCount')}
+                        <input type="number" min="1" value={editOccurrenceCount} onChange={(e) => setEditOccurrenceCount(e.target.value)} placeholder={t('keepCurrentOccurrenceCount')} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                      </label>
+                      {requires30thFallbackDecision(editHebrewMonth, parseHebrewNumeral(editHebrewDay) ?? 0) ? (
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          {t('missingHebrewDateChoice')}
+                          <select value={editMissingDateFallback} onChange={(e) => { setEditMissingDateFallback(e.target.value as '29th' | '1st' | 'skip'); setEditHebrewDateChanged(true); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                            <option value="">{t('chooseOption')}</option>
+                            <option value="29th">{t('bulkImportFallback29')}</option>
+                            <option value="1st">{t('bulkImportFallback1st')}</option>
+                            <option value="skip">{t('bulkImportFallbackSkip')}</option>
+                          </select>
+                        </label>
+                      ) : null}
+                    </section>
+                  ) : null}
                   <EventReminderControls
                     calendarDefaultReminders={selectedEventCalendar?.defaultReminders}
                     currentReminders={selectedEvent.reminders?.overrides}
@@ -1486,7 +1599,7 @@ export default function MyCalendar() {
             </div>
 
             <div className="space-y-3">
-              {recurringScopeOptions.map((option) => (
+              {visibleRecurringScopeOptions.map((option) => (
                 <label
                   key={option.value}
                   className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition-colors ${

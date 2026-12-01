@@ -8,9 +8,19 @@ import {
   fetchEvent,
   updateEvent,
 } from './googleApiEvents';
-import { chunkRdates } from './googleApiSpecialDates';
+import { chunkRdates, updateOriginalYearMetadata } from './googleApiSpecialDates';
+import { generateRdates } from './hebcalPreviewUtils';
+import type { FallbackChoice } from '../types/appTypes';
 
 export type RecurringEventActionScope = 'single' | 'series' | 'future';
+
+export interface HebrewSeriesDateChange {
+  year: number;
+  month: string;
+  day: number;
+  fallback: FallbackChoice;
+  occurrenceCount?: number;
+}
 
 export function isRecurringEvent(event: GoogleCalendarEvent | null | undefined): boolean {
   return Boolean(event?.recurringEventId || (event?.recurrence?.length ?? 0) > 0);
@@ -27,6 +37,7 @@ export async function updateRecurringEventScope(
   event: GoogleCalendarEvent,
   updates: Partial<GoogleCalendarEvent>,
   scope: RecurringEventActionScope,
+  hebrewDateChange?: HebrewSeriesDateChange,
 ): Promise<GoogleCalendarEvent> {
   if (!event.calendarId || !event.id) {
     throw new Error('Missing calendar or event id');
@@ -38,6 +49,48 @@ export async function updateRecurringEventScope(
 
   const seriesEventId = event.recurringEventId || event.id;
   if (scope === 'series') {
+    if (hebrewDateChange) {
+      const seriesEvent = await fetchEvent(event.calendarId, seriesEventId);
+      const savedCount = Number(seriesEvent.extendedProperties?.private?.occurrenceCount);
+      const existingCount = Number.isInteger(savedCount) && savedCount > 0
+        ? savedCount
+        : getSeriesOccurrenceKeys(seriesEvent).length;
+      const occurrenceCount = hebrewDateChange.occurrenceCount || existingCount;
+      const generated = generateRdates(
+        hebrewDateChange.year,
+        hebrewDateChange.month,
+        hebrewDateChange.day,
+        occurrenceCount,
+        hebrewDateChange.fallback,
+      );
+      const dates = generated.split(',').filter(Boolean);
+      if (dates.length === 0) throw new Error('Could not calculate dates for the event');
+      const firstDate = dates[0].replace('VALUE=DATE:', '');
+      const firstIso = formatDateKeyAsIso(firstDate);
+      const oldPrivate = seriesEvent.extendedProperties?.private || {};
+      const dateUpdates: Partial<GoogleCalendarEvent> = {
+        ...updates,
+        description: updateOriginalYearMetadata(
+          updates.description ?? seriesEvent.description ?? '',
+          hebrewDateChange.year,
+        ),
+        start: { date: firstIso },
+        end: { date: firstIso },
+        recurrence: chunkRdates(dates.slice(1)),
+        extendedProperties: {
+          ...seriesEvent.extendedProperties,
+          private: {
+            ...oldPrivate,
+            originalHebrewYear: String(hebrewDateChange.year),
+            originalHebrewMonth: hebrewDateChange.month,
+            originalHebrewDay: String(hebrewDateChange.day),
+            missingDateFallback: hebrewDateChange.fallback,
+            occurrenceCount: String(dates.length),
+          },
+        },
+      };
+      return updateEvent(event.calendarId, seriesEventId, dateUpdates);
+    }
     return updateEvent(event.calendarId, seriesEventId, updates);
   }
 

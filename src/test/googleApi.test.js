@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSpecialDateMetadata } from '../utils/googleApi';
+import { buildSpecialDateMetadata, updateOriginalYearMetadata } from '../utils/googleApi';
 
 describe('buildSpecialDateMetadata', () => {
   it('describes the fallback policy for 30 Cheshvan', () => {
@@ -30,5 +30,24 @@ describe('buildSpecialDateMetadata', () => {
       day: 30,
       fallback: '29th',
     })).toBe('');
+  });
+});
+
+describe('updateOriginalYearMetadata', () => {
+  it('updates the source year while preserving user notes and other metadata', () => {
+    const description = [
+      'Family notes',
+      '',
+      '---',
+      '\u05e9\u05e0\u05ea \u05de\u05e7\u05d5\u05e8: \u05d4\u05f3\u05ea\u05e9\u05e2\u05f4\u05d5 - 5776',
+      '\u05e0\u05d5\u05e6\u05e8 \u05e2"\u05d9 "\u05e2\u05d1\u05e8\u05d9 \u05dc\u05d9\u05d5\u05de\u05df - HebSync',
+    ].join('\n');
+
+    const updated = updateOriginalYearMetadata(description, 5787);
+
+    expect(updated).toContain('Family notes');
+    expect(updated).toContain('\u05d4\u05f3\u05ea\u05e9\u05e4\u05f4\u05d6 - 5787');
+    expect(updated).not.toContain('5776');
+    expect(updated).toContain('HebSync');
   });
 });

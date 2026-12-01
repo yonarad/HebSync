@@ -687,16 +687,11 @@ export default function useAddEventImport({
           await Promise.all(
             selectedCalendarIds.map((calendarId) => {
               const options: CreateHebcalEventOptions = {
-                specialDate: requires30thFallbackDecision(
-                  row.monthId,
-                  row.dayValue,
-                )
-                  ? {
-                      monthName: row.monthId as string,
-                      day: row.dayValue as number,
-                      fallback,
-                    }
-                  : null,
+                specialDate: {
+                  monthName: row.monthId as string,
+                  day: row.dayValue as number,
+                  fallback,
+                },
               };
 
               if (reminderSettings) {
