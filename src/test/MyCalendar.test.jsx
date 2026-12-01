@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { BrowserRouter } from 'react-router-dom';
 import { HDate } from '@hebcal/core';
+import { formatHebrewYear, gematriya } from '../utils/hebcal';
 import MyCalendar from '../pages/MyCalendar';
 import * as googleApi from '../utils/googleApi';
 import { GCAL_AUTH_EXPIRED_EVENT } from '../utils/googleApi';
@@ -1341,6 +1342,49 @@ describe('My Calendar Component', () => {
     expect(await screen.findByRole('heading', { name: /Event 1/ })).toBeInTheDocument();
     expect(await screen.findByText('Event description')).toBeInTheDocument();
     expect(await screen.findByTestId('event-time-range')).toBeInTheDocument();
+  });
+
+  it('uses Hebrew numeral dropdowns for the recurring series year and day', async () => {
+    const visibleEventDate = getVisibleDateInCurrentHebrewMonth();
+    vi.mocked(googleApi.fetchAllCalendars).mockResolvedValueOnce([
+      {
+        id: 'cal1',
+        summary: 'HebSync',
+        accessRole: 'owner',
+        description: 'Created by HebCal-Sync. [ID:hebcal-sync-app]',
+      },
+    ]);
+    vi.mocked(googleApi.fetchEventsInRange).mockResolvedValueOnce([
+      {
+        id: 'recurring-event',
+        recurringEventId: 'recurring-event',
+        summary: 'Recurring birthday',
+        description: 'Family notes',
+        calendarId: 'cal1',
+        start: { date: visibleEventDate },
+        recurrence: ['RDATE;VALUE=DATE:20271112'],
+        extendedProperties: {
+          private: {
+            appIdentifier: 'MyHebrewCalendar',
+            originalHebrewYear: '5776',
+            originalHebrewMonth: 'Kislev',
+            originalHebrewDay: '21',
+          },
+        },
+      },
+    ]);
+
+    renderDashboard();
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule' }));
+    fireEvent.click(await screen.findByText((content) => content.includes('Recurring birthday')));
+    fireEvent.click(await screen.findByRole('button', { name: 'edit' }));
+
+    const yearSelect = screen.getByLabelText('Hebrew year');
+    const daySelect = screen.getByLabelText('day');
+    expect(yearSelect.tagName).toBe('SELECT');
+    expect(daySelect.tagName).toBe('SELECT');
+    expect(yearSelect).toHaveDisplayValue(formatHebrewYear(5776));
+    expect(daySelect).toHaveDisplayValue(gematriya(21));
   });
 
   it('opens a configurable recipient-free greeting link for birthday events', async () => {

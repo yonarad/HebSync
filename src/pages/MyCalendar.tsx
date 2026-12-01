@@ -2,7 +2,13 @@ import { lazy, Suspense, useState, useEffect, useRef, type KeyboardEvent } from 
 import { useNavigate } from 'react-router-dom';
 import { Trash2, LogIn, LogOut, X, Menu, LoaderCircle, Download, Search, ExternalLink } from 'lucide-react';
 import { HDate } from '@hebcal/core';
-import { HEBREW_MONTHS, requires30thFallbackDecision } from '../utils/hebcal';
+import {
+  formatHebrewYear,
+  gematriya,
+  getDaysInHebrewMonth,
+  getMonthsForYear,
+  requires30thFallbackDecision,
+} from '../utils/hebcal';
 import { parseHebrewNumeral } from '../utils/hebrewNumerals';
 import Logo from '../components/Logo';
 import LoginModal from '../components/LoginModal';
@@ -868,6 +874,19 @@ export default function MyCalendar() {
   };
 
   const showRecurringFutureOption = supportsFutureScopedChanges(selectedEvent);
+  const currentHebrewYear = new HDate().getFullYear();
+  const selectedEditYear = parseHebrewNumeral(editHebrewYear, true) || currentHebrewYear;
+  const selectedEditDay = parseHebrewNumeral(editHebrewDay) || 1;
+  const editYearOptions = [...new Set([
+    ...Array.from({ length: 121 }, (_, index) => currentHebrewYear - index),
+    selectedEditYear,
+  ])].sort((a, b) => b - a);
+  const editMonthOptions = getMonthsForYear(selectedEditYear);
+  const selectedEditMonth = editMonthOptions.some((month) => month.id === editHebrewMonth)
+    ? editHebrewMonth
+    : editMonthOptions[0]?.id || 'Tishrei';
+  const editDayCount = getDaysInHebrewMonth(selectedEditYear, selectedEditMonth);
+  const editDayOptions = Array.from({ length: Math.max(editDayCount, selectedEditDay) }, (_, index) => index + 1);
   const isRecurringActionPending =
     (recurringActionMode === 'delete' && isDeleting) ||
     (recurringActionMode === 'update' && isUpdating);
@@ -1382,18 +1401,49 @@ export default function MyCalendar() {
                       <div className="grid grid-cols-3 gap-2">
                         <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                           {t('hebrewYear')}
-                          <input type="text" inputMode="text" dir="rtl" value={editHebrewYear} onChange={(e) => { setEditHebrewYear(e.target.value); setEditHebrewDateChanged(true); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                          <select value={selectedEditYear} onChange={(e) => {
+                            const nextYear = Number(e.target.value);
+                            const nextMonths = getMonthsForYear(nextYear);
+                            const nextMonth = nextMonths.some((month) => month.id === editHebrewMonth)
+                              ? editHebrewMonth
+                              : editHebrewMonth === 'Adar' ? 'Adar II' : 'Adar';
+                            const resolvedMonth = nextMonths.some((month) => month.id === nextMonth)
+                              ? nextMonth
+                              : nextMonths[0]?.id || 'Tishrei';
+                            const dayLimit = getDaysInHebrewMonth(nextYear, resolvedMonth);
+                            setEditHebrewYear(isRtl ? formatHebrewYear(nextYear) : String(nextYear));
+                            setEditHebrewMonth(resolvedMonth);
+                            if (selectedEditDay > dayLimit) {
+                              setEditHebrewDay(isRtl ? gematriya(dayLimit) : String(dayLimit));
+                            }
+                            setEditHebrewDateChanged(true);
+                          }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                            {editYearOptions.map((yearOption) => <option key={yearOption} value={yearOption}>{isRtl ? formatHebrewYear(yearOption) : yearOption}</option>)}
+                          </select>
                         </label>
                         <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                           {t('month')}
-                          <select value={editHebrewMonth} onChange={(e) => { setEditHebrewMonth(e.target.value); setEditHebrewDateChanged(true); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                            <option value="">{t('chooseOption')}</option>
-                            {HEBREW_MONTHS.map((month) => <option key={month.id} value={month.id}>{month.label}</option>)}
+                          <select value={selectedEditMonth} onChange={(e) => {
+                            const nextMonth = e.target.value;
+                            const dayLimit = getDaysInHebrewMonth(selectedEditYear, nextMonth);
+                            setEditHebrewMonth(nextMonth);
+                            if (selectedEditDay > dayLimit) {
+                              setEditHebrewDay(isRtl ? gematriya(dayLimit) : String(dayLimit));
+                            }
+                            setEditHebrewDateChanged(true);
+                          }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                            {editMonthOptions.map((month) => <option key={month.id} value={month.id}>{isRtl ? month.label : month.id}</option>)}
                           </select>
                         </label>
                         <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                           {t('day')}
-                          <input type="text" inputMode="text" dir="rtl" value={editHebrewDay} onChange={(e) => { setEditHebrewDay(e.target.value); setEditHebrewDateChanged(true); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                          <select value={selectedEditDay} onChange={(e) => {
+                            const nextDay = Number(e.target.value);
+                            setEditHebrewDay(isRtl ? gematriya(nextDay) : String(nextDay));
+                            setEditHebrewDateChanged(true);
+                          }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                            {editDayOptions.map((dayOption) => <option key={dayOption} value={dayOption}>{isRtl ? gematriya(dayOption) : dayOption}</option>)}
+                          </select>
                         </label>
                       </div>
                       <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
