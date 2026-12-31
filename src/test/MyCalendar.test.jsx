@@ -1075,7 +1075,11 @@ describe('My Calendar Component', () => {
 
   it('should show a floating add event button for authenticated users', async () => {
     renderDashboard();
-    expect(await screen.findByRole('button', { name: 'addEvent' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'addMenuLabel' }));
+    expect(screen.getByRole('button', { name: 'addPersonalAnnual' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'addImportFile' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'exportAnnualParsha' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'addHolidayCollections' })).toBeInTheDocument();
   });
 
   it('should open add event modal with the clicked day as context', async () => {
@@ -1108,7 +1112,8 @@ describe('My Calendar Component', () => {
   it('should open add event modal from the floating add button', async () => {
     renderDashboard();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'addEvent' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'addMenuLabel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'addPersonalAnnual' }));
 
     expect(
       await screen.findByText('addEventTitle', {}, { timeout: 5000 }),
@@ -1122,7 +1127,8 @@ describe('My Calendar Component', () => {
 
     renderDashboard();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'addEvent' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'addMenuLabel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'addPersonalAnnual' }));
     expect(
       await screen.findByText('addEventTitle', {}, { timeout: 5000 }),
     ).toBeInTheDocument();
@@ -1138,7 +1144,8 @@ describe('My Calendar Component', () => {
 
     renderDashboard();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'addEvent' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'addMenuLabel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'addPersonalAnnual' }));
     expect(
       await screen.findByText('addEventTitle', {}, { timeout: 5000 }),
     ).toBeInTheDocument();
@@ -1155,7 +1162,8 @@ describe('My Calendar Component', () => {
 
     renderDashboard();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'addEvent' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'addMenuLabel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'addPersonalAnnual' }));
 
     expect(await screen.findByTestId('login-modal')).toBeInTheDocument();
     expect(screen.getByText('upgrade')).toBeInTheDocument();

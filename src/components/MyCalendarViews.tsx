@@ -330,6 +330,7 @@ export function CalendarToolbar({
                   />
                   <span>{t('showWeeklyParsha')}</span>
                 </label>
+
               </div>
             ) : null}
           </div>

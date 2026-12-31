@@ -140,7 +140,7 @@ export interface GoogleCalendarEvent {
   description?: string;
   htmlLink?: string;
   location?: string;
-  colorId?: string;
+  colorId?: string | null;
   backgroundColor?: string;
   foregroundColor?: string;
   start?: GoogleCalendarDateTime;
@@ -221,6 +221,7 @@ export interface OverflowPopoverLayout {
 }
 
 export interface PendingCalendarCreateState {
+  action?: 'personal' | 'import' | 'parsha' | 'holidays';
   prefillDate?: AddEventPrefillDate | null;
 }
 
@@ -248,6 +249,7 @@ export interface SpecialDateMetadataInput {
 export interface CreateHebcalEventOptions {
   specialDate?: SpecialDateMetadataInput | null;
   reminder?: EventReminderSettings;
+  colorId?: string;
 }
 
 export interface HebcalDisplayDetail {

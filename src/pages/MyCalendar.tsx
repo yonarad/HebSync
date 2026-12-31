@@ -48,6 +48,9 @@ import EventReminderSummary from '../components/EventReminderSummary';
 import GreetingShareDialog from '../components/GreetingShareDialog';
 import useMyCalendarData from '../hooks/useMyCalendarData';
 import useCalendarEventActions from '../hooks/useCalendarEventActions';
+import EventColorPicker from '../components/EventColorPicker';
+import CalendarCollectionsDialog from '../components/CalendarCollectionsDialog';
+import CalendarAddMenu, { type CalendarAddAction } from '../components/CalendarAddMenu';
 import useInstallPrompt from '../hooks/useInstallPrompt';
 import type {
   AddEventPrefillDate,
@@ -276,6 +279,8 @@ export default function MyCalendar() {
   const [recurringActionMode, setRecurringActionMode] = useState<'delete' | 'update' | null>(null);
   const [recurringActionScope, setRecurringActionScope] = useState<RecurringEventActionScope>('series');
   const [isCreateCalendarDialogOpen, setIsCreateCalendarDialogOpen] = useState(false);
+  const [collectionMode, setCollectionMode] = useState<'parsha' | 'holidays' | null>(null);
+  const [addInitialTab, setAddInitialTab] = useState<'manual' | 'csv'>('manual');
   const [isGreetingShareOpen, setIsGreetingShareOpen] = useState(false);
   const [scheduleScrollToTodayRequest, setScheduleScrollToTodayRequest] = useState(0);
   const swipeGestureRef = useRef<{
@@ -286,6 +291,8 @@ export default function MyCalendar() {
 
   const {
     editDesc,
+    editColorId,
+    changeEditColor,
     editHebrewDay,
     editHebrewDateChanged,
     editHebrewMonth,
@@ -404,6 +411,11 @@ export default function MyCalendar() {
 
     try {
       const pendingCreate = JSON.parse(rawPendingCreate) as PendingCalendarCreateState;
+      if (pendingCreate?.action === 'parsha' || pendingCreate?.action === 'holidays') {
+        setCollectionMode(pendingCreate.action);
+        return;
+      }
+      setAddInitialTab(pendingCreate?.action === 'import' ? 'csv' : 'manual');
       if (pendingCreate?.prefillDate) {
         setCreatePrefillDate(pendingCreate.prefillDate);
         setIsAddEventModalOpen(true);
@@ -538,6 +550,20 @@ export default function MyCalendar() {
     setIsAddEventModalOpen(true);
   };
 
+  const handleAddAction = (action: CalendarAddAction): void => {
+    if (!hasWriteAccess) {
+      sessionStorage.setItem(PENDING_CREATE_EVENT_KEY, JSON.stringify({ action }));
+      promptForEditingUpgrade();
+      return;
+    }
+    if (action === 'parsha' || action === 'holidays') {
+      setCollectionMode(action);
+      return;
+    }
+    setAddInitialTab(action === 'import' ? 'csv' : 'manual');
+    handleCreateEvent();
+  };
+
   const handleCreateEvent = (): void => {
     if (!hasWriteAccess) {
       requestCreatePermissions();
@@ -588,6 +614,7 @@ export default function MyCalendar() {
   const handleCloseAddEventModal = (): void => {
     setIsAddEventModalOpen(false);
     setCreatePrefillDate(null);
+    setAddInitialTab('manual');
   };
 
   const handleRequestCloseAddEventModal = (): void => {
@@ -1249,6 +1276,13 @@ export default function MyCalendar() {
         handleHebcalDetailsClick={handleHebcalDetailsClick}
       />
 
+      {collectionMode && (
+        <CalendarCollectionsDialog mode={collectionMode}
+          calendars={calendars.filter(cal => cal.accessRole === 'owner' || cal.accessRole === 'writer')}
+          isRtl={isRtl} t={t} onClose={() => setCollectionMode(null)}
+          onComplete={() => { void loadCalendars(); void loadCalendarData(); void loadEvents(); }} />
+      )}
+
       {selectedHebcalDetails && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" dir={isRtl ? 'rtl' : 'ltr'}>
           <button
@@ -1345,6 +1379,7 @@ export default function MyCalendar() {
                   onComplete={handleAddEventComplete}
                   onCalendarsChanged={handleCalendarsChanged}
                   prefillDate={createPrefillDate}
+                  initialTab={addInitialTab}
                 />
               </Suspense>
             </div>
@@ -1352,18 +1387,7 @@ export default function MyCalendar() {
         </div>
       )}
 
-      {isAuthenticated && (
-        <button
-          data-testid="open-add-event-button"
-          type="button"
-          onClick={handleCreateEvent}
-          className={`fixed bottom-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#0038A8] px-4 py-3 text-sm font-bold text-white shadow-[0_18px_40px_-18px_rgba(0,56,168,0.9)] transition-all hover:bg-[#002d86] hover:shadow-[0_20px_45px_-18px_rgba(0,56,168,0.95)] md:bottom-7 md:px-5 md:py-3.5 ${isRtl ? 'left-5 md:left-7' : 'right-5 md:right-7'}`}
-          aria-label={t('addEvent')}
-        >
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/18 text-lg leading-none">+</span>
-          <span className="hidden sm:inline">{t('addEvent')}</span>
-        </button>
-      )}
+      {isAuthenticated && <CalendarAddMenu isRtl={isRtl} t={t} onSelect={handleAddAction} />}
 
       {selectedEvent && (
         <div className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-slate-900/50 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-4" dir={isRtl ? 'rtl' : 'ltr'}>
@@ -1463,6 +1487,7 @@ export default function MyCalendar() {
                       ) : null}
                     </section>
                   ) : null}
+                  <EventColorPicker value={editColorId} onChange={changeEditColor} t={t} />
                   <EventReminderControls
                     calendarDefaultReminders={selectedEventCalendar?.defaultReminders}
                     currentReminders={selectedEvent.reminders?.overrides}

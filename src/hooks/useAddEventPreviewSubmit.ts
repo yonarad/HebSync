@@ -59,6 +59,7 @@ interface UseAddEventPreviewSubmitParams {
   requires30thFallbackDecision: (month: string, day: number) => boolean;
   selectedCalendarIds: string[];
   reminderSettings?: EventReminderSettings;
+  colorId?: string;
   onCreatedEventLink?: (url: string | null) => void;
   setFeedbackContext?: (value: 'manualValidation' | 'general' | null) => void;
   setFeedbackMessage?: (value: string | null) => void;
@@ -100,6 +101,7 @@ export default function useAddEventPreviewSubmit({
   openLoginModal,
   requires30thFallbackDecision,
   reminderSettings,
+  colorId,
   selectedCalendarIds,
   onCreatedEventLink,
   setFeedbackContext = () => {},
@@ -251,6 +253,7 @@ export default function useAddEventPreviewSubmit({
             },
           };
 
+          if (colorId) options.colorId = colorId;
           if (reminderSettings) {
             options.reminder = reminderSettings;
           }
