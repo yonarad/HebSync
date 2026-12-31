@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Upload, Download, Trash2, Calendar as CalendarIcon, Info, Moon, Sun, RefreshCw, Eye, CheckCircle, GripHorizontal, Bell, ExternalLink } from 'lucide-react';
 import LoginModal from '../components/LoginModal';
+import EventColorPicker from '../components/EventColorPicker';
 import CreateCalendarDialog from '../components/CreateCalendarDialog';
 import { getMonthsForYear, getDaysInHebrewMonth, generateRdates, getPreviewDates, formatHebrewYear, requires30thFallbackDecision, validateHebrewDateForYear } from '../utils/hebcal';
 import { HDate, gematriya } from '@hebcal/core';
@@ -21,6 +22,7 @@ interface AddEventProps {
   onComplete?: (() => Promise<void> | void) | null;
   onCalendarsChanged?: (() => Promise<void> | void) | null;
   prefillDate?: AddEventPrefillDate | null;
+  initialTab?: 'manual' | 'csv';
 }
 
 type LoginModalMode = 'connect' | 'upgrade' | 'reauthorize';
@@ -31,6 +33,7 @@ export default function AddEvent({
   onComplete = null,
   onCalendarsChanged = null,
   prefillDate = null,
+  initialTab = 'manual',
 }: AddEventProps) {
   const BULK_IMPORT_COLUMNS = ['\u05e9\u05dd \u05d4\u05d0\u05d9\u05e8\u05d5\u05e2', '\u05e7\u05d8\u05d2\u05d5\u05e8\u05d9\u05d4', '\u05d4\u05e2\u05e8\u05d5\u05ea (\u05dc\u05d0 \u05d7\u05d5\u05d1\u05d4)', '\u05e9\u05e0\u05ea \u05de\u05e7\u05d5\u05e8', '\u05d7\u05d5\u05d3\u05e9', '\u05d9\u05d5\u05dd', '\u05de\u05d5\u05e4\u05e2\u05d9\u05dd'];
   const BULK_IMPORT_OPTIONAL_COLUMNS = ['\u05e1\u05d5\u05d2 \u05ea\u05d0\u05e8\u05d9\u05da', '\u05ea\u05d0\u05e8\u05d9\u05da \u05dc\u05d5\u05e2\u05d6\u05d9', '\u05dc\u05e4\u05e0\u05d9/\u05d0\u05d7\u05e8\u05d9 \u05d4\u05e9\u05e7\u05d9\u05e2\u05d4'];
@@ -193,7 +196,7 @@ export default function AddEvent({
     return xlsxModuleRef.current;
   };
 
-  const [tab, setTab] = useState('manual');
+  const [tab, setTab] = useState<string>(initialTab);
   const [importStatusFilter, setImportStatusFilter] = useState<'' | 'valid' | 'needs_decision' | 'invalid'>('');
   // ... rest of the code remains same but strings replaced
   const currentHDate = new HDate();
@@ -201,6 +204,7 @@ export default function AddEvent({
   
   // State for manual Hebrew date entry
   const [title, setTitle] = useState('');
+  const [eventColorId, setEventColorId] = useState('');
   const [category, setCategory] = useState('birthday');
   const [year, setYear] = useState(currentHebrewYear.toString());
   const [month, setMonth] = useState<string>(currentHDate.getMonthName());
@@ -313,6 +317,7 @@ export default function AddEvent({
     openLoginModal,
     requires30thFallbackDecision,
     reminderSettings,
+    colorId: eventColorId,
     selectedCalendarIds,
     onCreatedEventLink: setCreatedEventLink,
     setFeedbackContext,
@@ -1221,6 +1226,7 @@ export default function AddEvent({
                       {renderReminderControls()}
 
                       {renderCalendarSelection()}
+                      <EventColorPicker value={eventColorId} onChange={setEventColorId} t={t} />
                     </div>
 
                     {showInlineManualError && !calendarSelectionHasError && !titleHasError ? (

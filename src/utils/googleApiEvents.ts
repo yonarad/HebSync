@@ -31,6 +31,7 @@ interface CreateEventPayload {
   };
   recurrence: string[];
   reminders?: GoogleCalendarEvent['reminders'];
+  colorId?: string;
   extendedProperties: {
     private: {
       appIdentifier: string;
@@ -190,6 +191,7 @@ export async function createHebcalEvent(
     },
     recurrence: remainingRdates.length > 0 ? chunkRdates(remainingRdates) : [],
     reminders: buildGoogleEventReminders(options.reminder),
+    ...(options.colorId ? { colorId: options.colorId } : {}),
     extendedProperties: {
       private: {
         appIdentifier: 'MyHebrewCalendar',

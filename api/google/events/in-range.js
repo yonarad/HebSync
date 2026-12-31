@@ -33,14 +33,21 @@ async function getEventsInRange(request) {
         url.searchParams.append('singleEvents', 'true');
         url.searchParams.append('orderBy', 'startTime');
 
-        const response = await authorizedGoogleFetch(
-          session,
-          url.toString(),
-          {},
-          'Failed to fetch calendar events',
-        );
-        const data = await response.json();
-        return (data.items || []).map((event) => ({ ...event, calendarId }));
+        const items = [];
+        let pageToken;
+        do {
+          if (pageToken) url.searchParams.set('pageToken', pageToken);
+          const response = await authorizedGoogleFetch(
+            session,
+            url.toString(),
+            {},
+            'Failed to fetch calendar events',
+          );
+          const data = await response.json();
+          items.push(...(data.items || []).map((event) => ({ ...event, calendarId })));
+          pageToken = data.nextPageToken;
+        } while (pageToken);
+        return items;
       }),
     );
 

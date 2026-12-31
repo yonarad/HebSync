@@ -43,6 +43,8 @@ export default function useCalendarEventActions({
   const [selectedEvent, setSelectedEvent] = useState<GoogleCalendarEvent | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState('');
+  const [editColorId, setEditColorId] = useState('');
+  const [hasColorChanged, setHasColorChanged] = useState(false);
   const [editDesc, setEditDesc] = useState('');
   const [editHebrewYear, setEditHebrewYear] = useState('');
   const [editHebrewMonth, setEditHebrewMonth] = useState('');
@@ -60,6 +62,8 @@ export default function useCalendarEventActions({
     const parsedReminders = getReminderSettingsFromGoogleEvent(event.reminders);
     setSelectedEvent(event);
     setEditTitle(event.summary || '');
+    setEditColorId(event.colorId || '');
+    setHasColorChanged(false);
     setEditDesc(event.description || '');
     const privateProps = event.extendedProperties?.private || {};
     const eventDate = event.start?.date || event.originalStartTime?.date || event.start?.dateTime;
@@ -79,6 +83,11 @@ export default function useCalendarEventActions({
     setIsReminderUnsupported(parsedReminders.isUnsupported);
     setHasReminderChanged(false);
     setIsEditing(false);
+  };
+
+  const changeEditColor = (colorId: string): void => {
+    setEditColorId(colorId);
+    setHasColorChanged(true);
   };
 
   const setEditReminderSettings = (settings: EventReminderSettings): void => {
@@ -134,6 +143,7 @@ export default function useCalendarEventActions({
         summary: editTitle,
         description: editDesc,
       };
+      if (hasColorChanged) updates.colorId = editColorId || null;
       if (hasReminderChanged) {
         updates.reminders = buildGoogleEventReminders(editReminderSettings);
       }
@@ -193,6 +203,8 @@ export default function useCalendarEventActions({
 
   return {
     editDesc,
+    editColorId,
+    changeEditColor,
     editHebrewDay,
     editHebrewMonth,
     editHebrewYear,
