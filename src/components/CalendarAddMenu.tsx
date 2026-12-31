@@ -32,7 +32,7 @@ export default function CalendarAddMenu({ isRtl, t, onSelect }: Props) {
         <div id="calendar-add-options" role="group" aria-label={t('addMenuLabel')}
           className={`fixed bottom-20 z-40 w-64 space-y-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900 md:bottom-24 ${isRtl ? 'left-5 md:left-7' : 'right-5 md:right-7'}`}>
           {actions.map(({ id, label, icon: Icon }, index) => (
-            <button key={id} type="button" autoFocus={index === 0} onClick={() => { close(); onSelect(id); }}
+            <button key={id} type="button" data-testid={`calendar-add-${id}`} autoFocus={index === 0} onClick={() => { close(); onSelect(id); }}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-start text-sm font-semibold text-slate-700 hover:bg-blue-50 dark:text-slate-200 dark:hover:bg-blue-950">
               <Icon className="h-5 w-5 shrink-0 text-[#0038A8] dark:text-blue-300" />{t(label)}
             </button>

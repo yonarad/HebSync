@@ -16,6 +16,7 @@ test.describe('add event accessibility', () => {
     await openCalendar(page);
 
     await page.getByTestId('open-add-event-button').click();
+    await page.getByTestId('calendar-add-personal').click();
     await expect(page.getByTestId('add-event-dialog')).toBeVisible();
     await expectNoA11yViolations(page, '[data-testid="add-event-dialog"]');
   });
@@ -25,6 +26,7 @@ test.describe('add event accessibility', () => {
     await openCalendar(page);
 
     await page.getByTestId('open-add-event-button').click();
+    await page.getByTestId('calendar-add-import').click();
     await expect(page.getByTestId('add-event-dialog')).toBeVisible();
 
     await page.getByTestId('add-event-import-tab').click();
